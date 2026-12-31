@@ -1,2 +1,5 @@
-# lstpn-synthetic-validation
-Software verification of timed probabilistic diagnosis on synthetic networks.
+# Timed probabilistic diagnosis validation
+
+A finite software validation suite drawn from newly generated, synthetic timed-network cases, exercising serial delays, concurrent clocks, exclusive competition, finite rework, and shared-resource capacity. This repository contains the required explicit-source solver subset and its independent proof checker, plus preregistered software tests. It contains no historical datasets or manuscript materials. The software validation cases are limited to the initial synthetic test cohort. Execution is for verification and reproducibility of this repository's software, not general-purpose computing.
+
+Run the workflow manually in two stages: five representative sentinels, then the other 70 synthetic tests after review. Each solver task has a 60 CPU-second and 120 wall-second limit; the workflow emits actual execution receipts, strict bounds, and verification proof files. Unresolved/limited runs are preserved, not turned into negative or positive decisions. No paid runners or continuous workloads.
