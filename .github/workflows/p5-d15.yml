@@ -1,0 +1,47 @@
+name: D15 model validation
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type AUTHOR_APPROVED_PUBLIC_D15 after confirming free quota"
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  d15:
+    if: github.repository == 'Lucas-cs11/lstpn-synthetic-validation' && github.event.repository.private == false && inputs.confirmation == 'AUTHOR_APPROVED_PUBLIC_D15'
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        shard: [0, 1, 2]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      P5_PUBLIC_D15_AUTHORIZED: 'true'
+      GITHUB_REPOSITORY_IS_PRIVATE: ${{ github.event.repository.private }}
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Unpack and validate identities
+        run: |
+          sha256sum -c D15-SHA256SUMS
+          tar -xzf public-d15-validation-suite.tar.gz
+          cd public-d15-suite
+          sha256sum -c SHA256SUMS
+          python3 -B ci/preflight.py
+      - name: Supervised solver test
+        run: |
+          cd public-d15-suite
+          python3 -B ci/run_suite.py --mode public-d15 --shard ${{ matrix.shard }} --shards 3 --out "../public-evidence-${{ matrix.shard }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: public-D15-${{ matrix.shard }}
+          path: public-evidence-${{ matrix.shard }}/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
