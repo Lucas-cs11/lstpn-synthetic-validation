@@ -1,0 +1,71 @@
+name: P1 finite qualification
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Approved wave (independently accept prior wave before advancing)
+        required: true
+        type: choice
+        options:
+          - E2
+          - E3
+          - E4
+permissions:
+  contents: read
+concurrency:
+  group: p1-finite-qualification
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - id: plan
+        env:
+          STAGE: ${{ inputs.stage }}
+        run: |
+          python3 - <<'PY'
+          import os,json
+          n={'E2':4,'E3':6,'E4':12}[os.environ['STAGE']]
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('shards='+json.dumps(list(range(n)))+'\n')
+          PY
+  validate:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        shard: ${{ fromJSON(needs.prepare.outputs.shards) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify and unpack frozen validation suite
+        run: |
+          set -euo pipefail
+          mkdir payload runner
+          tar -xzf p1-e-validation-suite.tar.gz -C payload
+          (cd payload && sha256sum -c P1-E-SHA256SUMS)
+          tar -xzf payload/solver-source.tar.gz -C runner
+      - name: Execute finite shard under measured CPU limits
+        env:
+          STAGE: ${{ inputs.stage }}
+          SHARD: ${{ matrix.shard }}
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          set -euo pipefail
+          ulimit -v 2097152
+          python -B runner/runner.py payload "$STAGE" "$SHARD" evidence
+      - name: Preserve output and actual execution receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: p1-${{ inputs.stage }}-shard-${{ matrix.shard }}
+          path: evidence/
+          retention-days: 7
+          if-no-files-found: error
